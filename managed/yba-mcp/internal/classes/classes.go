@@ -52,6 +52,25 @@ func UnreviewedFileFlag(key, flag string) bool {
 	return fileFlagRE.MatchString(flag) && !ReviewedFileFlags[key+" --"+flag]
 }
 
+// SecretFlags take a secret value. The model may never pass them, so a secret never shows in
+// the confirmation, the call log, or the process list. Each maps to the reference to use.
+var SecretFlags = map[string]string{
+	"access-key-id": "set AWS_ACCESS_KEY_ID in the env block of the client config, " +
+		"or use host credentials",
+	"secret-access-key": "set AWS_SECRET_ACCESS_KEY in the env block of the client config, " +
+		"or use host credentials",
+	"client-secret": "set AZURE_CLIENT_SECRET in the env block of the client config",
+	"sas-token":     "set AZURE_STORAGE_SAS_TOKEN in the env block of the client config",
+	"token":         "set VAULT_TOKEN in the env block of the client config",
+	"secret-id": "Vault AppRole is not supported; set VAULT_TOKEN in the env block of the " +
+		"client config",
+	"password":                  "no reference is supported for this command",
+	"refresh-token":             "no reference is supported for this command",
+	"ssh-keypair-file-contents": "pass the key file with --ssh-keypair-file-path",
+	"ysql-password":             "put the password in a file passed with --config-template",
+	"ycql-password":             "put the password in a file passed with --config-template",
+}
+
 //go:embed classes.yaml
 var classesYAML []byte
 

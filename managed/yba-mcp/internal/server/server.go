@@ -288,14 +288,16 @@ func dropRootFlags(help string, root map[string]bool) string {
 
 var flagNameRE = regexp.MustCompile(`^\s+(?:-\w, )?--([\w-]+)`)
 
-// flagSummary names the required flags and the listed flags that the model cannot set. The
-// help text below it describes every other flag.
+// flagSummary names the required flags, and the listed and secret flags that the model cannot
+// set. The help text below it describes every other flag.
 func flagSummary(c *manifest.Command) string {
-	var req, blocked []string
+	var req, blocked, secret []string
 	for _, f := range c.Flags {
 		switch {
 		case classes.ReservedFlags[f.Name]:
 			blocked = append(blocked, "--"+f.Name)
+		case classes.SecretFlags[f.Name] != "":
+			secret = append(secret, "--"+f.Name+" ("+classes.SecretFlags[f.Name]+")")
 		case f.Required:
 			req = append(req, "--"+f.Name)
 		}
@@ -306,6 +308,10 @@ func flagSummary(c *manifest.Command) string {
 	}
 	if len(blocked) > 0 {
 		out += "flags the model cannot set: " + strings.Join(blocked, ", ") + "\n"
+	}
+	if len(secret) > 0 {
+		out += "secret flags the model may not set; the user gives the secret by reference " +
+			"instead: " + strings.Join(secret, "; ") + "\n"
 	}
 	return out
 }
@@ -336,6 +342,10 @@ func BuildArgs(c *manifest.Command, flags map[string]any, cfg string) ([]string,
 	sort.Strings(names)
 	for _, n := range names {
 		name := strings.TrimLeft(n, "-")
+		if hint, ok := classes.SecretFlags[name]; ok {
+			return nil, fmt.Errorf("flag --%s takes a secret, and secrets never go through "+
+				"the model. Ask the user to %s, then call again without the flag", name, hint)
+		}
 		f, ok := known[name]
 		if !ok || classes.ReservedFlags[name] {
 			return nil, fmt.Errorf("flag --%s is not allowed on %q; see yba_get_command_help",

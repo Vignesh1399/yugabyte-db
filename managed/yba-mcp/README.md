@@ -62,12 +62,17 @@ It ships with the `yba` CLI of the same version. Phase 1 is read-only.
 ## Safety
 
 - The server runs the CLI with argv only (no shell) and stdin from the null device. The CLI
-  gets only an allowlist of variables (HOME, USER, PATH, TMPDIR, TZ, locale, proxy, CA and
-  GODEBUG), so cloud credentials and `YBA_*` variables in the environment never reach it. With
-  `--preview`, the server sets `YBA_FF_PREVIEW` itself. It also adds
+  gets only an allowlist of environment variables: the ones it needs to run (`PATH`, `HOME`,
+  `TMPDIR`, `TZ`, `LANG`, `LC_ALL`, proxy, CA and `GODEBUG`) and the cloud and KMS secret
+  variables it reads, for example `AWS_SECRET_ACCESS_KEY` and `VAULT_TOKEN`. No `YBA_*`
+  variable passes; with `--preview`, the server sets `YBA_FF_PREVIEW` itself. It also adds
   `--config <target file> -o json`.
 - The model cannot set `--host`, `--apiToken`, `--config`, `--directory`, `--ca-cert`,
   `--insecure`, `--output`, or `--force`.
+- The model cannot set a flag that takes a secret, for example `--secret-access-key`,
+  `--client-secret`, `--token`, or `--ysql-password`. The error tells the model which variable
+  or file to ask the user for. The user sets the variable in the `env` block of the client
+  config.
 - `internal/classes/classes.yaml` gives the reviewed class of every CLI command. A command with
   no class is denied. Only the commands in `phase1_scope` run: the day-0 creates (providers,
   storage configs, certs, KMS configs, universes, backups, backup schedules, restores), list

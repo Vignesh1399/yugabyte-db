@@ -50,22 +50,34 @@ type Manifest struct {
 	Issues      []string  `json:"issues,omitempty"`
 }
 
-// keptEnv lists the parent variables the CLI gets. Every other variable is dropped, so cloud
-// credentials (AWS_*, GOOGLE_*, AZURE_*, OCI_*, VAULT_*) and YBA_* never reach the CLI.
-// GODEBUG passes so that GODEBUG=fips140=on turns on FIPS mode in the CLI.
-var keptEnv = []string{"HOME=", "USER=", "PATH=", "TMPDIR=", "TZ=", "LANG=", "LC_", "GODEBUG=",
-	"HTTP_PROXY=", "HTTPS_PROXY=", "NO_PROXY=", "http_proxy=", "https_proxy=", "no_proxy=",
-	"SSL_CERT_FILE=", "SSL_CERT_DIR="}
+// EnvAllowlist is every parent variable that reaches the CLI. The rest, YBA_* included, is
+// dropped: YBA_HOST and YBA_APITOKEN would override the target's config file.
+var EnvAllowlist = map[string]bool{
+	// Needed to run, reach YBA through a proxy, and trust its CA.
+	"PATH": true, "HOME": true, "TMPDIR": true, "LANG": true, "LC_ALL": true, "TZ": true,
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true,
+	"http_proxy": true, "https_proxy": true, "no_proxy": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
+	// GODEBUG=fips140=on turns on FIPS mode in the CLI.
+	"GODEBUG": true,
+	// Secrets by reference: the CLI reads these when the matching flag is empty.
+	"AWS_ACCESS_KEY_ID": true, "AWS_SECRET_ACCESS_KEY": true, "AWS_SESSION_TOKEN": true,
+	"AWS_REGION": true, "GOOGLE_APPLICATION_CREDENTIALS": true,
+	"AZURE_CLIENT_ID": true, "AZURE_CLIENT_SECRET": true, "AZURE_TENANT_ID": true,
+	"AZURE_SUBSCRIPTION_ID": true, "AZURE_RG": true, "AZURE_STORAGE_SAS_TOKEN": true,
+	"VAULT_ADDR": true, "VAULT_TOKEN": true,
+	"OCI_TENANCY": true, "OCI_USER": true, "OCI_FINGERPRINT": true,
+	"OCI_PRIVATE_KEY_FILE": true, "OCI_REGION": true, "OCI_AUTH_TYPE": true,
+}
 
-// CleanEnv returns the kept parent variables plus extra vars.
+// CleanEnv returns the allowlisted parent vars, plus extra vars. An extra var wins over a
+// parent var of the same name, because exec keeps the last value of a name.
 func CleanEnv(extra ...string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
-		for _, k := range keptEnv {
-			if strings.HasPrefix(kv, k) {
-				env = append(env, kv)
-				break
-			}
+		name, _, _ := strings.Cut(kv, "=")
+		if EnvAllowlist[name] {
+			env = append(env, kv)
 		}
 	}
 	return append(env, extra...)
