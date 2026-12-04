@@ -69,8 +69,10 @@ It ships with the `yba` CLI of the same version. Phase 1 is read-only.
 - The model cannot set `--host`, `--apiToken`, `--config`, `--directory`, `--ca-cert`,
   `--insecure`, `--output`, or `--force`.
 - `internal/classes/classes.yaml` gives the reviewed class of every CLI command. A command with
-  no class is denied. Commands that run code on DB nodes, print secrets, or write files to the
-  user's disk are denied.
+  no class is denied. Only the commands in `phase1_scope` run: the day-0 creates (providers,
+  storage configs, certs, KMS configs, universes, backups, backup schedules, restores), list
+  and describe of the same resources, and task list and task describe. Commands that run code on DB nodes, print secrets, or
+  write files to the user's disk are denied.
 - A read refuses a flag that names a file or directory (`--path`, `--*-file`, `--*-dir` and
   similar) unless it is in `ReviewedFileFlags` in `internal/classes/classes.go`.
 - The CLI output is read up to 32 MiB; more is an error that asks for filter flags.

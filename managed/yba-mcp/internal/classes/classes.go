@@ -58,8 +58,10 @@ var classesYAML []byte
 // File is the parsed class file.
 type File struct {
 	PromptList []string         `yaml:"prompts_per_page"`
+	ScopeList  []string         `yaml:"phase1_scope"`
 	Commands   map[string]Class `yaml:"commands"`
 	prompts    map[string]bool
+	scope      map[string]bool
 }
 
 // Load parses the embedded class file.
@@ -82,6 +84,14 @@ func parse(b []byte) (*File, error) {
 		}
 		f.prompts[k] = true
 	}
+	f.scope = map[string]bool{}
+	for _, k := range f.ScopeList {
+		if c := f.Commands[k]; c != Read && c != Write {
+			return nil, fmt.Errorf("classes.yaml: phase1_scope command %q is not a read or "+
+				"a write", k)
+		}
+		f.scope[k] = true
+	}
 	return &f, nil
 }
 
@@ -95,15 +105,23 @@ func IsExcluded(key string) bool {
 	return false
 }
 
-// Of returns the class of a canonical leaf path. A path with no entry is denied.
+// Of returns the class of a canonical leaf path. A path with no entry, or one outside the
+// Phase 1 scope, is denied.
 func (f *File) Of(key string) Class {
-	if IsExcluded(key) {
+	if IsExcluded(key) || !f.scope[key] {
 		return Denied
 	}
 	if c, ok := f.Commands[key]; ok {
 		return c
 	}
 	return Denied
+}
+
+// OutOfScope reports whether a read or write command is denied only because it is outside
+// the Phase 1 scope.
+func (f *File) OutOfScope(key string) bool {
+	c := f.Commands[key]
+	return (c == Read || c == Write) && !f.scope[key] && !IsExcluded(key)
 }
 
 // PromptsPerPage reports whether a read needs --force to skip the "List more entries" prompt.
